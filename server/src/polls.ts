@@ -66,3 +66,17 @@ export function createPoll(data: unknown): { ok: true; poll: Poll; seconds: numb
   if (seconds !== null) endTimes.set(poll.id, Date.now() + seconds * 1000);
   return { ok: true, poll, seconds };
 }
+
+export function castVote(participant: Participant, data: unknown): { ok: true; poll: Poll } | Refusal {
+  const poll = polls.find((p) => p.id === readField(data, "pollId"));
+  const choice = readField(data, "choice");
+
+  if (!poll) return refuse("Ce sondage n'existe pas");
+  if (participant.room !== poll.room) return refuse("Vous n'êtes pas dans la salle de ce sondage");
+  if (!poll.open) return refuse("Ce sondage est clos");
+  if (typeof choice !== "string" || !poll.choices.includes(choice)) return refuse("Ce choix n'existe pas");
+  if (choiceOf(poll, participant.pseudo) !== null) return refuse("Vous avez déjà voté");
+
+  votes.push({ pollId: poll.id, pseudo: participant.pseudo, choice });
+  return { ok: true, poll };
+}

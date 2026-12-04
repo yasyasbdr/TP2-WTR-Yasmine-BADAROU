@@ -3,7 +3,7 @@ import { Server, type Namespace, type Socket } from "socket.io";
 import type { Participant, Poll } from "./types.js";
 import type { Ack, FromAdmin, FromParticipant, Reply, RoomOverview, ToAdmin, ToParticipant } from "./events.js";
 import { connected, isRoom, membersOf, rooms } from "./rooms.js";
-import { choiceOf, createPoll, lastPoll, openPollOf, viewOf } from "./polls.js";
+import { castVote, choiceOf, countVotes, createPoll, lastPoll, openPollOf, viewOf } from "./polls.js";
 import { readField, readText } from "./read.js";
 
 // Sans token configuré, n'importe qui pourrait entrer : on préfère ne pas démarrer
@@ -112,6 +112,16 @@ io.on("connection", (socket) => {
   socket.on("room:leave", (ack) => {
     leaveRoom(socket, participant);
     answer(ack, { ok: true });
+  });
+
+  socket.on("vote", (data, ack) => {
+    const result = castVote(participant, data);
+    if (!result.ok) return answer(ack, result);
+
+    const { poll } = result;
+    answer(ack, { ok: true });
+    io.to(poll.room).emit("poll:results", { pollId: poll.id, results: countVotes(poll) });
+    refreshAdmin();
   });
 
   socket.on("disconnect", () => {
