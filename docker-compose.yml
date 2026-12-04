@@ -5,7 +5,7 @@ services:
       - "3001:3001"
     environment:
       # Le token de test sert si aucun fichier .env n'est fourni
-      ADMIN_TOKEN: ${ADMIN_TOKEN:-animateur-2026}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-animateuradmin}
     restart: unless-stopped
 
   client:
