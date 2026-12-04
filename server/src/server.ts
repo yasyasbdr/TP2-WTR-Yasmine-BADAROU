@@ -1,9 +1,14 @@
 import express from "express";
-import { Server, type Socket } from "socket.io";
-import type { Participant } from "./types.js";
-import type { Ack, FromParticipant, Reply, ToParticipant } from "./events.js";
+import { Server, type Namespace, type Socket } from "socket.io";
+import type { Participant, Poll } from "./types.js";
+import type { Ack, FromAdmin, FromParticipant, Reply, RoomOverview, ToAdmin, ToParticipant } from "./events.js";
 import { connected, isRoom, membersOf, rooms } from "./rooms.js";
-import { readText } from "./read.js";
+import { choiceOf, createPoll, lastPoll, openPollOf, viewOf } from "./polls.js";
+import { readField, readText } from "./read.js";
+
+// Sans token configuré, n'importe qui pourrait entrer : on préfère ne pas démarrer
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN;
+if (!ADMIN_TOKEN) throw new Error("La variable ADMIN_TOKEN est obligatoire");
 
 const app = express();
 
@@ -21,16 +26,40 @@ const io = new Server<FromParticipant, ToParticipant>(server, {
   pingInterval: 10000,
   pingTimeout: 5000,
 });
+const admin: Namespace<FromAdmin, ToAdmin> = io.of("/admin");
 
 // Un client bricolé peut oublier le callback, ça ne doit pas faire tomber le serveur
 function answer(ack: Ack, reply: Reply) {
   if (typeof ack === "function") ack(reply);
 }
 
+function overview(): RoomOverview[] {
+  return rooms.map((room) => {
+    const members = membersOf(room);
+    const poll = lastPoll(room);
+    return {
+      room,
+      members,
+      voted: poll?.open ? members.filter((pseudo) => choiceOf(poll, pseudo) !== null).length : null,
+      current: poll ? viewOf(poll) : null,
+    };
+  });
+}
+
+function refreshAdmin() {
+  admin.emit("rooms:overview", overview());
+}
+
 // Participants
 
 function sendMembers(room: string) {
   io.to(room).emit("room:members", { room, members: membersOf(room) });
+  refreshAdmin();
+}
+
+function sendCurrentPoll(socket: Socket<FromParticipant, ToParticipant>, room: string, pseudo: string) {
+  const poll = lastPoll(room);
+  socket.emit("poll:current", poll ? { ...viewOf(poll), myChoice: choiceOf(poll, pseudo) } : null);
 }
 
 function leaveRoom(socket: Socket, participant: Participant) {
@@ -77,6 +106,7 @@ io.on("connection", (socket) => {
 
     answer(ack, { ok: true });
     sendMembers(room);
+    sendCurrentPoll(socket, room, pseudo);
   });
 
   socket.on("room:leave", (ack) => {
@@ -88,5 +118,64 @@ io.on("connection", (socket) => {
     if (connected.get(pseudo)?.socketId !== socket.id) return;
     connected.delete(pseudo);
     leaveRoom(socket, participant);
+  });
+});
+
+// Animateur
+
+const timers = new Map<Poll["id"], NodeJS.Timeout>();
+
+function closePoll(poll: Poll) {
+  clearTimeout(timers.get(poll.id));
+  timers.delete(poll.id);
+  poll.open = false;
+  io.to(poll.room).emit("poll:closed", viewOf(poll));
+  refreshAdmin();
+}
+
+admin.use((socket, next) => {
+  const token = readText(socket.handshake.auth, "token");
+  if (token !== ADMIN_TOKEN) return next(new Error("Token incorrect, accès refusé"));
+  next();
+});
+
+admin.on("connection", (socket) => {
+  socket.emit("rooms:overview", overview());
+
+  socket.on("poll:open", (data, ack) => {
+    const created = createPoll(data);
+    if (!created.ok) return answer(ack, created);
+
+    const { poll, seconds } = created;
+    if (seconds !== null) timers.set(poll.id, setTimeout(() => closePoll(poll), seconds * 1000));
+
+    answer(ack, { ok: true });
+    io.to(poll.room).emit("poll:opened", viewOf(poll));
+    refreshAdmin();
+  });
+
+  socket.on("poll:close", (room, ack) => {
+    const poll = isRoom(room) ? openPollOf(room) : undefined;
+    if (!poll) return answer(ack, { ok: false, reason: "Aucun sondage ouvert dans cette salle" });
+
+    closePoll(poll);
+    answer(ack, { ok: true });
+  });
+
+  socket.on("message:send", (data, ack) => {
+    const room = readField(data, "room");
+    const text = readText(data, "text");
+    const target = connected.get(readText(data, "pseudo"));
+
+    if (!isRoom(room)) return answer(ack, { ok: false, reason: "Cette salle n'existe pas" });
+    if (!target || target.participant.room !== room) {
+      return answer(ack, { ok: false, reason: "Ce participant n'est plus dans la salle" });
+    }
+    if (!text || text.length > 300) {
+      return answer(ack, { ok: false, reason: "Le message doit faire entre 1 et 300 caractères" });
+    }
+
+    io.to(target.socketId).emit("message:private", text);
+    answer(ack, { ok: true });
   });
 });
