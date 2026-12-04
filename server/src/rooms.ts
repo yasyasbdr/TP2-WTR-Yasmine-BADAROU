@@ -1,6 +1,6 @@
 import type { Participant } from "./types.js";
 
-export const rooms = ["Grande scène", "Salle Node", "Salle React", "Salle DevOps"];
+export const rooms = ["Naruto", "Tokyo Revenger", "HunterxHunter", "Violet Evergarden"];
 
 export function isRoom(value: unknown): value is string {
   return typeof value === "string" && rooms.includes(value);
