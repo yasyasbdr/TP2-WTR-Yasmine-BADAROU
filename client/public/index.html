@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sondages en direct</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Sondages en direct</h1>
+      <div id="me" class="row" hidden>
+        <span><strong id="my-pseudo"></strong> <span id="status" class="muted"></span></span>
+        <button id="logout" class="light">Se déconnecter</button>
+      </div>
+    </header>
+
+    <form id="login" class="card">
+      <h2>Entrer dans le salon</h2>
+      <label>Votre pseudo <input id="pseudo" autocomplete="off"></label>
+      <button>Se connecter</button>
+      <p id="login-notice" class="notice" role="alert"></p>
+    </form>
+
+    <div id="lounge" hidden>
+      <section class="card">
+        <h2>Choisir une salle</h2>
+        <div id="rooms" class="row"></div>
+        <p id="room-notice" class="notice" role="alert"></p>
+      </section>
+
+      <section id="messages-card" class="card" hidden>
+        <h2>Messages de l'animateur</h2>
+        <ul id="messages" class="members"></ul>
+      </section>
+
+      <div id="room" class="grid" hidden>
+        <section class="card">
+          <h2>Sondage de la salle <span id="room-name"></span></h2>
+          <p id="no-poll" class="muted">Aucun sondage pour le moment, il apparaîtra ici dès son ouverture.</p>
+          <div id="poll" hidden>
+            <p id="question" class="question"></p>
+            <p><span id="poll-state" class="muted"></span> <span id="timer" class="timer"></span></p>
+            <div id="choices" class="row"></div>
+            <p id="vote-notice" class="notice" role="status"></p>
+            <ul id="results" class="results"></ul>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Présents (<span id="count">0</span>)</h2>
+          <ul id="members" class="members"></ul>
+          <p><button id="leave" class="light">Quitter la salle</button></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="/vendor/socket.io.min.js"></script>
+  <script src="/common.js"></script>
+  <script src="/participant.js"></script>
+</body>
+</html>
