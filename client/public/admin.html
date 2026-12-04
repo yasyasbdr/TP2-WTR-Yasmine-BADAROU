@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Espace animateur</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Espace animateur</h1>
+      <div id="me" class="row" hidden>
+        <span id="status" class="muted"></span>
+        <button id="logout" class="light">Se déconnecter</button>
+      </div>
+    </header>
+
+    <form id="login" class="card">
+      <h2>Accès réservé</h2>
+      <label>Token animateur <input id="token" type="password" autocomplete="off"></label>
+      <button>Entrer</button>
+      <p id="login-notice" class="notice" role="alert"></p>
+    </form>
+
+    <div id="panel" hidden>
+      <div class="grid">
+        <form id="poll-form" class="card">
+          <h2>Ouvrir un sondage</h2>
+          <label>Salle <select id="poll-room"></select></label>
+          <label>Question <input id="question" autocomplete="off"></label>
+          <label>Choix 1 <input class="choice" autocomplete="off"></label>
+          <label>Choix 2 <input class="choice" autocomplete="off"></label>
+          <label>Choix 3 (facultatif) <input class="choice" autocomplete="off"></label>
+          <label>Choix 4 (facultatif) <input class="choice" autocomplete="off"></label>
+          <label>Durée en secondes (facultatif) <input id="seconds" type="number" placeholder="Sans limite"></label>
+          <button>Ouvrir le sondage</button>
+          <p id="poll-notice" class="notice" role="status"></p>
+        </form>
+
+        <form id="message-form" class="card">
+          <h2>Message privé</h2>
+          <label>Salle <select id="message-room"></select></label>
+          <label>Participant <select id="message-pseudo"></select></label>
+          <label>Message <input id="message-text" autocomplete="off"></label>
+          <button>Envoyer</button>
+          <p id="message-notice" class="notice" role="status"></p>
+        </form>
+      </div>
+
+      <h2 style="margin-top: 24px">Les salles en direct</h2>
+      <p id="close-notice" class="notice" role="status"></p>
+      <div id="rooms" class="grid"></div>
+    </div>
+  </main>
+
+  <script src="/vendor/socket.io.min.js"></script>
+  <script src="/common.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

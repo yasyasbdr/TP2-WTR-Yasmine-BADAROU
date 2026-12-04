@@ -41,6 +41,7 @@ function connect(pseudo) {
 
   socket.on("disconnect", (reason) => {
     $("status").textContent = "connexion perdue, reconnexion en cours...";
+    renderRooms();
     renderPoll();
     if (reason === "io server disconnect") backToLogin("Vous vous êtes connecté dans un autre onglet");
   });
@@ -106,7 +107,7 @@ function renderRooms() {
   $("rooms").replaceChildren();
   for (const room of allRooms) {
     const button = add($("rooms"), "button", room, room === myRoom ? "" : "light");
-    button.disabled = room === myRoom;
+    button.disabled = room === myRoom || !socket.connected;
     button.onclick = () => joinRoom(room);
   }
 }
@@ -161,10 +162,13 @@ $("login").addEventListener("submit", (e) => {
   connect($("pseudo").value.trim());
 });
 
-$("leave").onclick = () => socket.emit("room:leave", () => {
-  setRoom(null);
-  setPoll(null);
-});
+$("leave").onclick = () => {
+  if (!socket.connected) return;
+  socket.emit("room:leave", () => {
+    setRoom(null);
+    setPoll(null);
+  });
+};
 
 $("logout").onclick = () => {
   socket.disconnect();
